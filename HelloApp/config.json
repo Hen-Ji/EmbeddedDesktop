@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "hello app",
+		"iconPath": "icon.png",
+		"desktopVisible": true,
+		"taskBarVisible": true
+	}
+}

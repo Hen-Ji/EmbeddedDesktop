@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "task bar",
+		"iconPath": "icon.png",
+		"desktopVisible": false,
+		"taskBarVisible": false
+	}
+}

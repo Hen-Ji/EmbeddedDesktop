@@ -1,0 +1,8 @@
+{
+    "name" : "Keyboard",
+    "uid" : "Hen_Ji-Keyboard-20260309-0000",
+    "version" : "1.0.0",
+    "description" : "键盘",
+    "type": ["topLayer"],
+    "dependence" : []
+}

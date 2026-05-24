@@ -1,0 +1,8 @@
+{
+    "name" : "SerialDebugger",
+    "uid" : "Hen_Ji-SerialDebugger-20260305-0000",
+    "version" : "1.0.0",
+    "description" : "串口调试器",
+    "type": [],
+    "dependence" : []
+}

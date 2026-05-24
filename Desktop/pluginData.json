@@ -1,0 +1,8 @@
+{
+    "name" : "Desktop",
+    "uid" : "Hen_Ji-Desktop-20260224-0000",
+    "version" : "1.0.0",
+    "description" : "桌面，用于显示桌面图标与桌面壁纸，以提供加载应用的方法",
+    "type": ["unique", "backgroundLayer", "disableActivate"],
+    "dependence" : []
+}

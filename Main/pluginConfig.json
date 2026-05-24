@@ -1,0 +1,7 @@
+{
+	"autostart": [
+		"Desktop",
+		"TaskBar",
+		"Keyboard"
+	]
+}

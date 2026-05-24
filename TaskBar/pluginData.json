@@ -1,0 +1,8 @@
+{
+    "name" : "TaskBar",
+    "uid" : "Hen_Ji-TaskBar-20260224-0000",
+    "version" : "1.0.0",
+    "description" : "底部任务栏",
+    "type": ["unique", "bottomLayer"],
+    "dependence" : []
+}

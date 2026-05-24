@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.16)
+project(EnbeddedDesktop VERSION 0.1 LANGUAGES CXX)
+
+add_subdirectory(Main)
+add_subdirectory(CustomComponents)
+add_subdirectory(Desktop)
+add_subdirectory(HelloApp)
+add_subdirectory(TaskBar)
+add_subdirectory(SerialDebugger)
+add_subdirectory(HelloNotification)
+add_subdirectory(NetworkManager)
+add_subdirectory(Keyboard)
+#add_subdirectory(Controller)

@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "hello notification",
+		"iconPath": "icon.png",
+		"desktopVisible": true,
+		"taskBarVisible": true
+	}
+}

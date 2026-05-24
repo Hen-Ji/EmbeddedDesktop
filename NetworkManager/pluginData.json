@@ -1,0 +1,8 @@
+{
+    "name" : "NetworkManager",
+    "uid" : "Hen_Ji-NetworkManager-20260308-0000",
+    "version" : "1.0.0",
+    "description" : "网络管理器",
+    "type": ["unique"],
+    "dependence" : []
+}

@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "网络管理器",
+		"iconPath": "icon.png",
+		"desktopVisible": true,
+		"taskBarVisible": true
+	}
+}

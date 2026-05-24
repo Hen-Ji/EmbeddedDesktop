@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "controller",
+		"iconPath": "icon.png",
+		"desktopVisible": false,
+		"taskBarVisible": false
+	}
+}

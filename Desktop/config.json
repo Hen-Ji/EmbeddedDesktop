@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "desktop",
+		"iconPath": "icon.png",
+		"desktopVisible": false,
+		"taskBarVisible": false
+	}
+}

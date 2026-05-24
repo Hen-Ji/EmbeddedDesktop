@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "keyboard",
+		"iconPath": "icon.png",
+		"desktopVisible": false,
+		"taskBarVisible": false
+	}
+}

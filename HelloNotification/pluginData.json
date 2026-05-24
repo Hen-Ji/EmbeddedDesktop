@@ -1,0 +1,8 @@
+{
+    "name" : "HelloNotification",
+    "uid" : "Hen_Ji-HelloNotification-20260224-0000",
+    "version" : "1.0.0",
+    "description" : "测试Notification的APP",
+    "type": [],
+    "dependence" : []
+}

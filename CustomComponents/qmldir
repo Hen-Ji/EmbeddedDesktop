@@ -1,0 +1,4 @@
+module CustomComponents
+CustomWindow 1.0 CustomWindow.qml
+CustomNotification 1.0 CustomNotification.qml
+
