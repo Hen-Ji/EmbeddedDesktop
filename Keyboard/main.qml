@@ -71,7 +71,7 @@ Item {
 
     Rectangle {
         id: keyboardRect
-        width: 1100
+        width: 700
         height: keyboardPane.height + 16
         anchors.right: btnRect.right
         anchors.top: btnRect.bottom

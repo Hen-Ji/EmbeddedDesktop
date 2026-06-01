@@ -5,6 +5,7 @@ Rectangle {
     color: "#20000000"
     radius: 20
 
+    // ---------- 原有枚举、状态定义 ----------
     QtObject {
         id: windowStateEnum
         readonly property int normal: 0
@@ -48,6 +49,7 @@ Rectangle {
         }
     }
 
+    // 按钮组件（未变）
     component ActionButton: Rectangle {
         width: 80
         height: 80
@@ -85,6 +87,7 @@ Rectangle {
         }
     }
 
+    // 原有窗口属性
     property int windowX: 0
     property int windowY: 0
     property int windowWidth: 480
@@ -115,21 +118,13 @@ Rectangle {
     height: isNormalState ? windowHeight : (parent ? parent.height : windowHeight)
     visible: windowShow
 
+    // 全局拖拽区域（未变）
     MouseArea {
         anchors.fill: parent
-
-        onPressed: {
-            dragCtrl.begin(mouseX, mouseY)
-        }
-        onReleased: {
-
-        }
-        onClicked: {
-
-        }
-        onPositionChanged: {
-            dragCtrl.update(mouseX, mouseY, 0)
-        }
+        onPressed: dragCtrl.begin(mouseX, mouseY)
+        onReleased: { }
+        onClicked: { }
+        onPositionChanged: dragCtrl.update(mouseX, mouseY, 0)
     }
 
     Item {
@@ -139,45 +134,39 @@ Rectangle {
         x: windowState === windowStateEnum.fullscreen ? 0 : 8
         y: windowState === windowStateEnum.fullscreen ? 0 : 8
 
+        // ---------- 新顶部栏（替代原右侧栏） ----------
         Rectangle {
-            id: sidebarRect
-            width: 96
-            height: parent.height
-            anchors.right: parent.right
-            radius: 16
+            id: topBarRect
+            width: parent.width
+            height: 96
             color: "#FFFFFF"
-            visible: windowState === windowStateEnum.fullscreen ? false : true
+            radius: 16
+            visible: windowState !== windowStateEnum.fullscreen   // 全屏时隐藏
 
-            Column {
-                width: 80
-                height: parent.height - 16
-                x: 8
-                y: 16
-                spacing: 0
-                clip: true
-
+            // 按钮横向排列，靠右对齐
+            Row {
+                id: buttonRow
+                spacing: 8
+                anchors {
+                    right: parent.right
+                    rightMargin: 16
+                    verticalCenter: parent.verticalCenter
+                }
+                
+                // 隐藏（最小化）按钮
                 ActionButton {
-                    id: closeBtn
-                    icon: Qt.resolvedUrl("../images/close.png")
-                    onPressed: (mx, my) => {
-                        dragCtrl.begin(mx, my)
-                    }
-                    onReleased: {
-                        //dragCtrl.stop()
-                    }
-                    onPositionChanged: (mx, my) => {
-                        dragCtrl.update(mx, my, 16)
-                        if(dragCtrl.active && closeBtn.color !== "#00000000") {
-                            closeBtn.color = "#00000000"
-                        }
-                    }
+                    id: hideBtn
+                    icon: Qt.resolvedUrl("../images/hide.png")
+                    onPressed: (mx, my) => dragCtrl.begin(mx, my)
+                    onReleased: { }
+                    onPositionChanged: (mx, my) => dragCtrl.update(mx, my, 16)
                     onClicked: {
-                        if(dragCtrl.active === false) {
-                            backgroundRect.closeEvent()
-                        }
+                        if(!dragCtrl.active)
+                            backgroundRect.hideEvent()
                     }
                 }
 
+                // 最大化/还原按钮（长按弹出状态选择栏）
                 ActionButton {
                     id: showBtn
                     icon: isNormalState ? Qt.resolvedUrl("../images/maximum.png") : Qt.resolvedUrl("../images/normal.png")
@@ -188,32 +177,36 @@ Rectangle {
                     }
                     onReleased: {
                         showTimer.running = false
-
-                        if(showBarRect.visible === true) {
+                        if(showBarRect.visible) {
                             showBarRect.visible = false
                             windowState = selected
                             backgroundRect.winstateChanged(windowState)
                         }
                     }
                     onPositionChanged: (mx, my) => {
-                        var dx = mx - dragCtrl.startX, dy = my - dragCtrl.startY
-                        if(dragCtrl.active === false && dx*dx + dy*dy > 16*16) {
+                        let dx = mx - dragCtrl.startX, dy = my - dragCtrl.startY
+                        // 拖动超过阈值则激活窗口拖拽，取消弹出栏
+                        if(!dragCtrl.active && dx*dx + dy*dy > 16*16) {
                             dragCtrl.active = true
                             showBtn.color = "#00000000"
                             showTimer.running = false
+                            if(showBarRect.visible)
+                                showBarRect.visible = false
                         }
-
-                        if(dragCtrl.active === true && showBarRect.visible === false && isNormalState) {
+                        // 正常拖拽窗口
+                        if(dragCtrl.active && showBarRect.visible === false && isNormalState) {
                             windowX += mx - dragCtrl.startX
                             windowY += my - dragCtrl.startY
                             backgroundRect.moved(windowX, windowY)
                         }
-
-                        else if(showBarRect.visible === true) {
-                            var ax = mx + 8 + sidebarRect.x - showBarRect.x - 16
-                            var ay = my + showBtn.y + 16 + sidebarRect.y - showBarRect.y - 16
-
-                            if(ax < 0 || ax > 160 || ay < 0 || ay > 320) selected = -1
+                        // 弹出栏可见时，根据鼠标位置更新选中的状态
+                        else if(showBarRect.visible) {
+                            // 将鼠标坐标转换到 showBarRect 的局部坐标系
+                            let point = backgroundItem.mapFromItem(showBtn, mx, my)
+                            let local = showBarRect.mapFromItem(backgroundItem, point.x, point.y)
+                            let ax = local.x, ay = local.y
+                            if(ax < 0 || ax > showBarRect.width || ay < 0 || ay > showBarRect.height)
+                                selected = -1
                             else if(ay < 80) selected = 0
                             else if(ay < 160) selected = 1
                             else if(ay < 240) selected = 2
@@ -221,7 +214,7 @@ Rectangle {
                         }
                     }
                     onClicked: {
-                        if(dragCtrl.active === false && selected === -2) {
+                        if(!dragCtrl.active && selected === -2) {
                             if(isNormalState) windowState = 2
                             else windowState = 0
                             backgroundRect.winstateChanged(windowState)
@@ -231,60 +224,49 @@ Rectangle {
                     Timer {
                         id: showTimer
                         interval: 500
-                        running: false
                         repeat: false
                         onTriggered: {
-                            if(windowState === 0) {
-                                showBarRect.y = 80
-                            }
-                            else if(windowState === 1) {
-                                showBarRect.y = 0
-                            }
-                            else if(windowState === 2) {
-                                showBarRect.y = -80
-                            }
-                            else if(windowState === 3) {
-                                showBarRect.y = -160
-                            }
-
+                            // 根据当前状态，设置弹出栏的初始选中项
+                            if(windowState === 0)      showBarRect.startOffset = 80
+                            else if(windowState === 1) showBarRect.startOffset = 0
+                            else if(windowState === 2) showBarRect.startOffset = -80
+                            else if(windowState === 3) showBarRect.startOffset = -160
                             selected = windowState
+                            // 计算弹出栏位置：显示在 showBtn 下方，水平居中
+                            let btnGlobal = showBtn.mapToItem(backgroundItem, 0, 0)
+                            showBarRect.x = btnGlobal.x + (showBtn.width - showBarRect.width) / 2
+                            showBarRect.y = btnGlobal.y + showBtn.height
                             showBarRect.visible = true
                         }
                     }
                 }
 
+                // 关闭按钮
                 ActionButton {
-                    id: hideBtn
-                    icon: Qt.resolvedUrl("../images/hide.png")
-                    onPressed: (mx, my) => {
-                        dragCtrl.begin(mx, my)
-                    }
-                    onReleased: {
-                        //dragCtrl.stop()
-                    }
-                    onPositionChanged: (mx, my) => {
-                        dragCtrl.update(mx, my, 16)
-                        if(dragCtrl.active && hideBtn.color !== "#00000000") {
-                            hideBtn.color = "#00000000"
-                        }
-                    }
+                    id: closeBtn
+                    icon: Qt.resolvedUrl("../images/close.png")
+                    onPressed: (mx, my) => dragCtrl.begin(mx, my)
+                    onReleased: { }
+                    onPositionChanged: (mx, my) => dragCtrl.update(mx, my, 16)
                     onClicked: {
-                        if(dragCtrl.active === false) {
-                            backgroundRect.hideEvent()
-                        }
+                        if(!dragCtrl.active)
+                            backgroundRect.closeEvent()
                     }
                 }
             }
         }
 
+        // 内容区域（移除右侧栏占用宽度，改为占满顶部栏以下空间）
         Item {
             id: container
             objectName: "container"
-            width: windowState === windowStateEnum.fullscreen ? parent.width : parent.width - sidebarRect.width
-            height: parent.height
+            width: parent.width
+            height: parent.height - (windowState === windowStateEnum.fullscreen ? 0 : topBarRect.height)
+            y: (windowState === windowStateEnum.fullscreen ? 0 : topBarRect.height)
             clip: true
         }
 
+        // 状态选择弹出栏（改为悬浮出现在 showBtn 下方）
         Rectangle {
             id: showBarRect
             width: 192
@@ -293,10 +275,10 @@ Rectangle {
             radius: 24
             border.color: "#20000000"
             border.width: 8
-            anchors.right: parent.right
-            anchors.rightMargin: -8
-
             visible: false
+            z: 10   // 确保显示在最上层
+
+            property int startOffset: 0   // 用于动画初始偏移（保留原逻辑，实际未使用动画）
 
             Column {
                 width: 160
@@ -306,12 +288,10 @@ Rectangle {
                 spacing: 0
 
                 Rectangle {
-                    id: showNormalRect
                     width: 160
                     height: 80
                     color: selected === 0 ? "#10000000" : "#00000000"
                     radius: 16
-
                     Image {
                         width: 80
                         height: 80
@@ -319,14 +299,11 @@ Rectangle {
                         source: Qt.resolvedUrl("../images/normal.png")
                     }
                 }
-
                 Rectangle {
-                    id: showSimpleRect
                     width: 160
                     height: 80
                     color: selected === 1 ? "#10000000" : "#00000000"
                     radius: 16
-
                     Image {
                         width: 80
                         height: 80
@@ -334,14 +311,11 @@ Rectangle {
                         source: Qt.resolvedUrl("../images/simple.png")
                     }
                 }
-
                 Rectangle {
-                    id: showMaximumRect
                     width: 160
                     height: 80
                     color: selected === 2 ? "#10000000" : "#00000000"
                     radius: 16
-
                     Image {
                         width: 80
                         height: 80
@@ -349,14 +323,11 @@ Rectangle {
                         source: Qt.resolvedUrl("../images/maximum.png")
                     }
                 }
-
                 Rectangle {
-                    id: showFullRect
                     width: 160
                     height: 80
                     color: selected === 3 ? "#10000000" : "#00000000"
                     radius: 16
-
                     Image {
                         width: 80
                         height: 80
@@ -368,18 +339,14 @@ Rectangle {
         }
     }
 
+    // ---------- 窗口大小调整功能（未变） ----------
     property bool resizing: false
-
     Timer {
         id: resizeTimer
         interval: 500
-        running: false
         repeat: false
-        onTriggered: {
-            resizing = true
-        }
+        onTriggered: resizing = true
     }
-
     Rectangle {
         id: resizeMaskRect
         anchors.fill: parent
@@ -387,39 +354,33 @@ Rectangle {
         radius: 20
         visible: resizing
     }
-
     MouseArea {
         width: 64
         height: 64
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         enabled: (windowState === 0 || windowState === 1)
-
         onPressed: {
             resizeTimer.running = true
             dragCtrl.begin(mouseX, mouseY)
         }
-
         onReleased: {
             resizeTimer.running = false
             resizing = false
             dragCtrl.stop()
         }
-
         onPositionChanged: {
-            if(resizing === false) {
-                var dx = mouseX - dragCtrl.startX, dy = mouseY - dragCtrl.startY
-                if(dragCtrl.active === false && dx*dx + dy*dy > 16*16) {
+            if(!resizing) {
+                let dx = mouseX - dragCtrl.startX, dy = mouseY - dragCtrl.startY
+                if(!dragCtrl.active && dx*dx + dy*dy > 16*16) {
                     dragCtrl.active = true
                     resizeTimer.running = false
                 }
-            }
-            else {
+            } else {
                 windowWidth += mouseX - dragCtrl.startX
                 windowHeight += mouseY - dragCtrl.startY
                 backgroundRect.resized(windowWidth, windowHeight)
             }
-
             if(dragCtrl.active) {
                 windowX += mouseX - dragCtrl.startX
                 windowY += mouseY - dragCtrl.startY
@@ -428,10 +389,10 @@ Rectangle {
         }
     }
 
+    // 顶层事件透传（未变）
     MouseArea {
         anchors.fill: parent
         propagateComposedEvents: true
-
         onPressed: (mouse) => {
             mouse.accepted = false
             parent.pressed(mouseX, mouseY)

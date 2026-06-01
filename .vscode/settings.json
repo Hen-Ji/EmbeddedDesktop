@@ -1,0 +1,5 @@
+{
+    "cmake.configureArgs": [
+        "-DCMAKE_TOOLCHAIN_FILE=/home/alientek/Documents/rk3506_sdk/atk_dlrk3506_linux6.1_release_v1.3.1_20260326/buildroot/output/alientek_rk3506/host/arm-buildroot-linux-gnueabihf/sysroot/usr/lib/cmake/Qt6/qt.toolchain.cmake"
+    ]
+}

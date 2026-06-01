@@ -2,12 +2,12 @@ import QtQuick
 
 Window {
     id: window
-    width: 1280
-    height: 720
+    width: 720
+    height: 1280
     visible: true
     title: "EmbeddedDesktop"
     color: "black"
-    visibility: Window.FullScreen //开启全屏
+    //visibility: Window.FullScreen //开启全屏
 
     Item {
         id: backgroundLayer
