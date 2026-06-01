@@ -1,0 +1,8 @@
+{
+    "name" : "ImuDisplayer",
+    "uid" : "Hen_Ji-ImuDisplayer-20260601-0000",
+    "version" : "1.0.0",
+    "description" : "IMU姿态显示",
+    "type": [],
+    "dependence" : []
+}

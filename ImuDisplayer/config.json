@@ -1,0 +1,8 @@
+{
+	"iconConfig": {
+		"name": "IMU姿态显示",
+		"iconPath": "icon.png",
+		"desktopVisible": true,
+		"taskBarVisible": true
+	}
+}
