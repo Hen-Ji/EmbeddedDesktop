@@ -29,10 +29,10 @@ signals:
 
 public:
     Q_PROPERTY(QObject* imuWorker READ imuWorker CONSTANT)
-    QObject* imuWorker() { return &m_worker; }
+    QObject* imuWorker() { return &worker; }
 
 private:
-    ImuWorker m_worker;
+    ImuWorker worker;
 
 private:
     PLUGIN_REG_PROP(QString, name, getName, setName, emitName) //测试名称

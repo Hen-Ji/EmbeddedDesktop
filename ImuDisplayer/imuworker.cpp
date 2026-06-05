@@ -7,6 +7,12 @@
 #include <cstring>
 #include <cstdint>
 
+struct mpu6050_data {
+    volatile int64_t time; //0-7: 保存最新数据时的时间（单位：us）
+    volatile int16_t acce[3]; //8-13: 加速度计原始数据（单位：1/4096 g）
+    volatile int16_t gyro[3]; //14-19: 角速度计原始数据（单位：1/32.768 deg/s）
+};
+
 ImuWorker::ImuWorker(QObject *parent) : QObject(parent) {}
 
 ImuWorker::~ImuWorker() {
@@ -27,22 +33,25 @@ void ImuWorker::start() {
     if(!running.compare_exchange_strong(expected, true)) return;
 
     workerThread = std::thread([this]() {
-        qint64 last = QDateTime::currentMSecsSinceEpoch();
+        double dt = 0;
+
         while(running) {
-            qint64 now = QDateTime::currentMSecsSinceEpoch();
-            double dt = (now - last) / 1000.0;
-            if(dt <= 0) dt = 0.02;
-            last = now;
 
             // Try to read device; if fails, simulate
             bool haveDevice = false;
             QFile dev("/dev/mpu6050");
             if(dev.open(QIODevice::ReadOnly)) {
-                QByteArray b = dev.read(8 + 6 + 6); // s64 + 3*s16 + 3*s16 = 20
+                QByteArray b = dev.read(20);
                 if(b.size() >= 20) {
-                    // parse little-endian
-                    int64_t t_us = 0;
-                    std::memcpy(&t_us, b.constData(), 8);
+                    mpu6050_data data;
+                    std::memcpy(&data, b.constData(), 20);
+                    
+                    int64_t t_us = data.time; //获取间隔时间
+                    static int64_t pre_t = t_us;
+                    dt = (t_us - pre_t) * 0.000001;
+                    pre_t = t_us;
+
+
                     // read accelerometer (s16)
                     int16_t ax_raw = 0, ay_raw = 0, az_raw = 0;
                     std::memcpy(&ax_raw, b.constData() + 8, 2);
@@ -155,7 +164,7 @@ void ImuWorker::start() {
                 QMetaObject::invokeMethod(this, "emitEuler", Qt::QueuedConnection);
             }
 
-            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
         }
     });
 }

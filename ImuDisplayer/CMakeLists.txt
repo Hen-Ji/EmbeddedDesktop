@@ -22,6 +22,9 @@ qt_add_qml_module(${PLUGIN_NAME}
     SOURCES ../Main/pluginobject.cpp ../Main/pluginobject.h # 添加PluginObject的文件
     SOURCES main.cpp main.h
     SOURCES imuworker.cpp imuworker.h
+    SOURCES Matrix.cpp Matrix.h
+    SOURCES QuatUtils.cpp QuatUtils.h
+    SOURCES QuatEKF.cpp QuatEKF.h
     OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/build/plugin/${PLUGIN_NAME}/qml # qml文件放入相应文件夹
 )
 
