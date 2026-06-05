@@ -36,9 +36,6 @@ CustomWindow {
                 Item {
                     anchors.fill: parent
                     anchors.margins: 12
-                    // layout using ColumnLayout
-                    ColumnLayout { anchors.fill: parent; spacing: 8 }
-                    Text { text: pluginInterface.name; font.pixelSize: 20; color: "#222" }
 
                     Canvas {
                         id: cubeCanvas
@@ -63,8 +60,7 @@ CustomWindow {
                                 {x:-s,y:-s,z:s},{x:s,y:-s,z:s},{x:s,y:s,z:s},{x:-s,y:s,z:s}
                             ];
                             // build rotation matrix from imu quaternion
-                            var wobj = pluginInterface.imuWorker
-                            var qx = wobj.qx; var qy = wobj.qy; var qz = wobj.qz; var qw = wobj.qw;
+                            var qx = pluginInterface.quaternion[1]; var qy = pluginInterface.quaternion[2]; var qz = pluginInterface.quaternion[3]; var qw = pluginInterface.quaternion[0];
                             var xx = qx*qx, yy = qy*qy, zz = qz*qz;
                             var xy = qx*qy, xz = qx*qz, yz = qy*qz;
                             var wx = qw*qx, wy = qw*qy, wz = qw*qz;
@@ -99,7 +95,7 @@ CustomWindow {
                             }
                         }
                         Component.onCompleted: cubeCanvas.requestPaint()
-                        Connections { target: pluginInterface.imuWorker; function onQuaternionChanged() { cubeCanvas.requestPaint() } }
+                        Connections { target: pluginInterface; function onEmitQuaternion() { cubeCanvas.requestPaint() } }
                     }
                 }
             }
@@ -122,9 +118,9 @@ CustomWindow {
                     RowLayout { spacing: 8; Layout.alignment: Qt.AlignHCenter
                         ColumnLayout { spacing:6; Text { text: "Roll:"; color: "#666" } Text { text: "Pitch:"; color: "#666" } Text { text: "Yaw:"; color: "#666" } }
                         ColumnLayout { spacing:6;
-                            Text { id: tRoll; text: (pluginInterface.imuWorker.roll*180/Math.PI).toFixed(2) + "°"; color: "#111" }
-                            Text { id: tPitch; text: (pluginInterface.imuWorker.pitch*180/Math.PI).toFixed(2) + "°"; color: "#111" }
-                            Text { id: tYaw; text: (pluginInterface.imuWorker.yaw*180/Math.PI).toFixed(2) + "°"; color: "#111" }
+                            Text { id: tRoll; text: (pluginInterface.euler[1]*180/Math.PI).toFixed(2) + "°"; color: "#111" }
+                            Text { id: tPitch; text: (pluginInterface.euler[0]*180/Math.PI).toFixed(2) + "°"; color: "#111" }
+                            Text { id: tYaw; text: (pluginInterface.euler[2]*180/Math.PI).toFixed(2) + "°"; color: "#111" }
                         }
                     }
 
@@ -132,10 +128,10 @@ CustomWindow {
 
                     Text { text: "四元数"; font.pixelSize: 16; color: "#222" }
                     Column { spacing:6;
-                        Text { text: "qx: " + pluginInterface.imuWorker.qx.toFixed(4); color: "#111" }
-                        Text { text: "qy: " + pluginInterface.imuWorker.qy.toFixed(4); color: "#111" }
-                        Text { text: "qz: " + pluginInterface.imuWorker.qz.toFixed(4); color: "#111" }
-                        Text { text: "qw: " + pluginInterface.imuWorker.qw.toFixed(4); color: "#111" }
+                        Text { text: "qx: " + pluginInterface.quaternion[1].toFixed(4); color: "#111" }
+                        Text { text: "qy: " + pluginInterface.quaternion[2].toFixed(4); color: "#111" }
+                        Text { text: "qz: " + pluginInterface.quaternion[3].toFixed(4); color: "#111" }
+                        Text { text: "qw: " + pluginInterface.quaternion[0].toFixed(4); color: "#111" }
                     }
 
                     // start/stop controls
@@ -145,7 +141,6 @@ CustomWindow {
                     }
 
                     // update text when imu changes
-                    Connections { target: pluginInterface.imuWorker; function onEulerChanged() { tRoll.text = (pluginInterface.imuWorker.roll*180/Math.PI).toFixed(2) + "°"; tPitch.text = (pluginInterface.imuWorker.pitch*180/Math.PI).toFixed(2) + "°"; tYaw.text = (pluginInterface.imuWorker.yaw*180/Math.PI).toFixed(2) + "°" } }
                 }
             }
         }

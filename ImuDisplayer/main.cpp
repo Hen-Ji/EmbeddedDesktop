@@ -16,20 +16,24 @@ QObject* Main::componentCreate(QQmlComponent *component) {
 }
 
 void Main::pluginOnLoad(QQmlEngine* engine) {
-    setName("hello app!");
-    // expose imu worker object to QML as "imuWorker"
-    engine->rootContext()->setContextProperty("imuWorker", (QObject*)&m_worker);
+    setQuaternion({1, 0, 0, 0});
+    setEuler({0, 0, 0});
+
+    worker.start();
+    connect(&worker, &ImuWorker::sendData, this, [&](QList<double> quaternion, QList<double> euler) {
+        setQuaternion(quaternion);
+        setEuler(euler);
+    });
 }
 
 void Main::activate() {
     if(!isActive) pluginToActivate();
-    m_worker.start();
 }
 void Main::hide() {
     pluginToHide();
 }
 void Main::unload() {
-    m_worker.stop();
+    worker.stop();
     pluginToUnload();
 }
 

@@ -25,17 +25,15 @@ public:
     Q_INVOKABLE void unload();
 
 signals:
-    void emitName();
-
-public:
-    Q_PROPERTY(QObject* imuWorker READ imuWorker CONSTANT)
-    QObject* imuWorker() { return &worker; }
+    void emitQuaternion();
+    void emitEuler();
 
 private:
     ImuWorker worker;
 
 private:
-    PLUGIN_REG_PROP(QString, name, getName, setName, emitName) //测试名称
+    PLUGIN_REG_PROP(QList<double>, quaternion, getQuaternion, setQuaternion, emitQuaternion) //四元数
+    PLUGIN_REG_PROP(QList<double>, euler, getEuler, setEuler, emitEuler) //欧拉角
 };
 
 #endif // MAIN_H

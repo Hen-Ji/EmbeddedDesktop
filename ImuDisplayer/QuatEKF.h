@@ -17,7 +17,8 @@ public:
         : dt_(dt), Q_(Q), R_(R), X_(initQuat), P_(initP) {}
 
     // 预测步骤：给定角速度（三轴，单位 rad/s），更新状态和协方差
-    void predict(const std::array<double, 3>& gyro) {
+    void predict(const std::array<double, 3>& gyro, double dt = 0) {
+        if(dt != 0) dt_ = dt;
         // 1. 计算增量四元数并积分
         std::array<double, 3> delta = { gyro[0] * dt_, gyro[1] * dt_, gyro[2] * dt_ };
         auto dq = QuatUtils::fromEulerDelta(delta);

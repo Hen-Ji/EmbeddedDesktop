@@ -13,200 +13,104 @@ struct mpu6050_data {
     volatile int16_t gyro[3]; //14-19: 角速度计原始数据（单位：1/32.768 deg/s）
 };
 
-ImuWorker::ImuWorker(QObject *parent) : QObject(parent) {}
+ImuWorker::ImuWorker(QObject *parent) : QObject(parent), ekf(
+    0.005, //dt
+    { //陀螺仪协方差矩阵
+        {1e-4, 0, 0}, 
+        {0, 1e-4, 0}, 
+        {0, 0, 1e-4}
+    }, 
+    { //加速度计协方差矩阵
+        {1e-2, 0, 0}, 
+        {0, 1e-2, 0}, 
+        {0, 0, 1e-2}
+    },
+    {1, 0, 0, 0}, //初始四元数
+    { //初始误差协方差矩阵
+        {0.01, 0, 0, 0},
+        {0, 0.01, 0, 0},
+        {0, 0, 0.01, 0},
+        {0, 0, 0, 0.01},
+    }
+) {
+    running = false;
+}
 
 ImuWorker::~ImuWorker() {
     stop();
 }
 
-double ImuWorker::qx() const { QMutexLocker l(&mutex); return mqx; }
-double ImuWorker::qy() const { QMutexLocker l(&mutex); return mqy; }
-double ImuWorker::qz() const { QMutexLocker l(&mutex); return mqz; }
-double ImuWorker::qw() const { QMutexLocker l(&mutex); return mqw; }
-
-double ImuWorker::roll() const { QMutexLocker l(&mutex); return mroll; }
-double ImuWorker::pitch() const { QMutexLocker l(&mutex); return mpitch; }
-double ImuWorker::yaw() const { QMutexLocker l(&mutex); return myaw; }
-
 void ImuWorker::start() {
-    bool expected = false;
-    if(!running.compare_exchange_strong(expected, true)) return;
-
-    workerThread = std::thread([this]() {
-        double dt = 0;
-
-        while(running) {
-
-            // Try to read device; if fails, simulate
-            bool haveDevice = false;
-            QFile dev("/dev/mpu6050");
-            if(dev.open(QIODevice::ReadOnly)) {
-                QByteArray b = dev.read(20);
-                if(b.size() >= 20) {
-                    mpu6050_data data;
-                    std::memcpy(&data, b.constData(), 20);
-                    
-                    int64_t t_us = data.time; //获取间隔时间
-                    static int64_t pre_t = t_us;
-                    dt = (t_us - pre_t) * 0.000001;
-                    pre_t = t_us;
-
-
-                    // read accelerometer (s16)
-                    int16_t ax_raw = 0, ay_raw = 0, az_raw = 0;
-                    std::memcpy(&ax_raw, b.constData() + 8, 2);
-                    std::memcpy(&ay_raw, b.constData() + 10, 2);
-                    std::memcpy(&az_raw, b.constData() + 12, 2);
-                    // read gyro (s16)
-                    int16_t gx_raw = 0, gy_raw = 0, gz_raw = 0;
-                    std::memcpy(&gx_raw, b.constData() + 14, 2);
-                    std::memcpy(&gy_raw, b.constData() + 16, 2);
-                    std::memcpy(&gz_raw, b.constData() + 18, 2);
-
-                    // convert to physical units
-                    // accel: unit comment in driver says 1/4096 g
-                    double ax_g = double(ax_raw) / 4096.0;
-                    double ay_g = double(ay_raw) / 4096.0;
-                    double az_g = double(az_raw) / 4096.0;
-                    // gyro: unit comment says 1/32.768 deg/s
-                    double gx_dps = double(gx_raw) / 32.768;
-                    double gy_dps = double(gy_raw) / 32.768;
-                    double gz_dps = double(gz_raw) / 32.768;
-
-                    // convert gyro to rad/s
-                    const double deg2rad = M_PI/180.0;
-                    double gx = gx_dps * deg2rad;
-                    double gy = gy_dps * deg2rad;
-                    double gz = gz_dps * deg2rad;
-
-                    // normalize accel to get gravity direction
-                    double acc_norm = std::sqrt(ax_g*ax_g + ay_g*ay_g + az_g*az_g);
-                    if(acc_norm < 1e-6) acc_norm = 1.0;
-                    double ax = ax_g / acc_norm;
-                    double ay = ay_g / acc_norm;
-                    double az = az_g / acc_norm;
-
-                    // update orientation: integrate gyro then correct toward accel
-                    // quaternion integration
-                    QMutexLocker l(&mutex);
-                    // current quaternion
-                    double qx = mqx, qy = mqy, qz = mqz, qw = mqw;
-                    // omega quaternion
-                    double omx = gx, omy = gy, omz = gz;
-                    // q_dot = 0.5 * q * omega_quat
-                    double dx =  0.5*( qw*omx + qy*omz - qz*omy );
-                    double dy =  0.5*( qw*omy - qx*omz + qz*omx );
-                    double dz =  0.5*( qw*omz + qx*omy - qy*omx );
-                    double dw = -0.5*( qx*omx + qy*omy + qz*omz );
-                    // integrate
-                    qx += dx * dt;
-                    qy += dy * dt;
-                    qz += dz * dt;
-                    qw += dw * dt;
-                    // normalize
-                    double qnorm = std::sqrt(qx*qx + qy*qy + qz*qz + qw*qw);
-                    qx/=qnorm; qy/=qnorm; qz/=qnorm; qw/=qnorm;
-
-                    // accelerometer correction (complementary-like)
-                    // compute gravity direction from quaternion (0,0,1) transformed
-                    double gx_est = 2*(qx*qz - qw*qy);
-                    double gy_est = 2*(qw*qx + qy*qz);
-                    double gz_est = qw*qw - qx*qx - qy*qy + qz*qz;
-                    // error = measured x cross estimated
-                    double ex = (ay*gz_est - az*gy_est);
-                    double ey = (az*gx_est - ax*gz_est);
-                    double ez = (ax*gy_est - ay*gx_est);
-                    // correction gain
-                    const double Kp = 0.6; // proportional gain
-                    // apply correction to gyro
-                    omx += Kp * ex;
-                    omy += Kp * ey;
-                    omz += Kp * ez;
-
-                    // re-integrate with correction (small step)
-                    dx =  0.5*( qw*omx + qy*omz - qz*omy );
-                    dy =  0.5*( qw*omy - qx*omz + qz*omx );
-                    dz =  0.5*( qw*omz + qx*omy - qy*omx );
-                    dw = -0.5*( qx*omx + qy*omy + qz*omz );
-                    qx += dx * dt;
-                    qy += dy * dt;
-                    qz += dz * dt;
-                    qw += dw * dt;
-                    qnorm = std::sqrt(qx*qx + qy*qy + qz*qz + qw*qw);
-                    mqx = qx/qnorm; mqy = qy/qnorm; mqz = qz/qnorm; mqw = qw/qnorm;
-                    updateEulerFromQuat();
-                    l.unlock();
-
-                    haveDevice = true;
-                }
-                dev.close();
-            }
-
-            if(!haveDevice) {
-                // fallback: small automated motion so UI is lively
-                double ang = dt * M_PI/12.0;
-                double ax = 0, ay = sin(ang/2.0), az = 0, aw = cos(ang/2.0);
-                QMutexLocker l(&mutex);
-                double x = mqx, y = mqy, z = mqz, w = mqw;
-                double nx = w*ax + x*aw + y*az - z*ay;
-                double ny = w*ay - x*az + y*aw + z*ax;
-                double nz = w*az + x*ay - y*ax + z*aw;
-                double nw = w*aw - x*ax - y*ay - z*az;
-                double norm = std::sqrt(nx*nx + ny*ny + nz*nz + nw*nw);
-                mqx = nx / norm; mqy = ny / norm; mqz = nz / norm; mqw = nw / norm;
-                updateEulerFromQuat();
-                l.unlock();
-
-                QMetaObject::invokeMethod(this, "emitQuaternion", Qt::QueuedConnection);
-                QMetaObject::invokeMethod(this, "emitEuler", Qt::QueuedConnection);
-            } else {
-                QMetaObject::invokeMethod(this, "emitQuaternion", Qt::QueuedConnection);
-                QMetaObject::invokeMethod(this, "emitEuler", Qt::QueuedConnection);
-            }
-
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-    });
+    moveToThread(&thread);
+    connect(this, &ImuWorker::startSignal, this, &ImuWorker::runSlot);
+    thread.start();
+    running = true;
+    emit startSignal();
 }
 
 void ImuWorker::stop() {
-    bool expected = true;
-    if(!running.compare_exchange_strong(expected, false)) return;
-    if(workerThread.joinable()) workerThread.join();
+    running = false;
+    thread.quit();
+    thread.wait();
 }
 
-// helper invokables to emit signals on main thread
-void ImuWorker::emitQuaternion() { emit quaternionChanged(); }
-void ImuWorker::emitEuler() { emit eulerChanged(); }
+void ImuWorker::runSlot() {
+    QFile dev("/dev/mpu6050");
+    mpu6050_data data;
+    int64_t preTime = 0;
+    double dt = 0;
+    std::array<double, 3> gyroRotate; //陀螺仪测量出的角速度（单位：rad/s)
+    std::array<double, 3> acceGravity; //加速度计测量出的加速度（单位：g)
 
-void ImuWorker::stepEKF(double dt) {
-    // Placeholder EKF step: in a real system you'd read accel/gyro, run prediction and update
-    QMutexLocker l(&mutex);
-    // Slight decay to simulate stabilization
-    mqx = mqx * 0.999 + 0.0005;
-    mqy = mqy * 0.999 + 0.0001;
-    mqz = mqz * 0.999 - 0.0003;
-    mqw = mqw * 0.9999 + 0.0;
-    double norm = std::sqrt(mqx*mqx + mqy*mqy + mqz*mqz + mqw*mqw);
-    mqx/=norm; mqy/=norm; mqz/=norm; mqw/=norm;
-    updateEulerFromQuat();
-}
+    while(running) {
+        bool succeedToGetData = false;
+        if(dev.open(QIODevice::ReadOnly)) { //获取数据
+            QByteArray b = dev.read(sizeof(mpu6050_data));
+            if(b.size() == sizeof(mpu6050_data)) {
+                std::memcpy(&data, b.constData(), 20);
+                succeedToGetData = true;
+            }
+            else {
+                succeedToGetData = false;
+            }
+            dev.close();
+        }
 
-void ImuWorker::updateEulerFromQuat() {
-    // Convert quaternion to roll/pitch/yaw (radians)
-    double x = mqx, y = mqy, z = mqz, w = mqw;
-    // roll (x-axis rotation)
-    double sinr_cosp = 2*(w*x + y*z);
-    double cosr_cosp = 1 - 2*(x*x + y*y);
-    mroll = std::atan2(sinr_cosp, cosr_cosp);
-    // pitch (y-axis)
-    double sinp = 2*(w*y - z*x);
-    if(std::fabs(sinp) >= 1)
-        mpitch = (sinp >= 0) ? (M_PI/2) : (-M_PI/2);
-    else
-        mpitch = std::asin(sinp);
-    // yaw (z-axis)
-    double siny_cosp = 2*(w*z + x*y);
-    double cosy_cosp = 1 - 2*(y*y + z*z);
-    myaw = std::atan2(siny_cosp, cosy_cosp);
+        if(succeedToGetData) {
+            //解析数据
+            if(preTime == 0) preTime = data.time-5000; //第一次获取到数据，则取5ms为之前的时间
+            dt = (data.time - preTime) * 0.000001; //计算间隔时间
+            preTime = data.time;
+
+            acceGravity[0] = data.acce[0] / 4096.0; //换算单位
+            acceGravity[1] = data.acce[1] / 4096.0;
+            acceGravity[2] = data.acce[2] / 4096.0;
+            gyroRotate[0] = data.gyro[0] / 32.768 * M_PI/180;
+            gyroRotate[1] = data.gyro[1] / 32.768 * M_PI/180;
+            gyroRotate[2] = data.gyro[2] / 32.768 * M_PI/180;
+
+            acceGravity[0] -= 0.089; //减去零偏
+            acceGravity[1] -= -0.0112;
+            acceGravity[2] -= 0.0612;
+            gyroRotate[0] -= -2.45 * M_PI/180;
+            gyroRotate[1] -= -1.40 * M_PI/180;
+            gyroRotate[2] -= 0.00 * M_PI/180;
+
+            //计算
+            ekf.predict(gyroRotate, dt); //预测
+            ekf.update(acceGravity); //更新
+            quaternion = ekf.getQuaternion(); //获取修正后的四元数
+            euler = ekf.getEuler(); //获取修正后的欧拉角
+
+            QList<double> q = {quaternion[0], quaternion[1], quaternion[2], quaternion[3]};
+            QList<double> e = {euler[0], euler[1], euler[2]};
+            emit sendData(q, e); //发送数据
+        }
+        else {
+            qDebug() << "failed to get imu data";
+            QThread::msleep(500);
+        }
+
+        QThread::msleep(10); //睡眠10ms
+    }
 }
